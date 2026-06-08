@@ -1,0 +1,1272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgroBalance 2 — Gestão Rural Avançada</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=DM+Mono:wght@400;500&family=Nunito:wght@400;600;700;800&display=swap');
+
+:root {
+  --soil:#3d2b1f; --earth:#6b4226; --wheat:#e8c44a; --wheat-light:#f5e27a;
+  --grass:#4a9e3f; --forest:#2d6a27; --sky:#c8e6c9; --water:#4fc3f7;
+  --red:#d32f2f; --bg:#f0ead8; --text:#1a1200; --card:#fffdf5;
+  --spring:#b8f5b0; --summer:#ffd580; --autumn:#e8946a; --winter:#c5dff8;
+  --sidebar-w:290px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:'Nunito',sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;height:100vh}
+
+/* HEADER */
+header{background:var(--soil);color:var(--wheat);padding:8px 16px;display:flex;align-items:center;gap:12px;flex-shrink:0;border-bottom:4px solid var(--wheat)}
+header h1{font-family:'Playfair Display',serif;font-size:1.2rem;letter-spacing:1px;white-space:nowrap}
+#season-badge{padding:3px 10px;border-radius:20px;font-size:.7rem;font-weight:800;font-family:'DM Mono',monospace;letter-spacing:1px;margin-left:4px}
+#season-badge.spring{background:var(--spring);color:#1a5018}
+#season-badge.summer{background:var(--summer);color:#5a3000}
+#season-badge.autumn{background:var(--autumn);color:#5a1500}
+#season-badge.winter{background:var(--winter);color:#003a5c}
+#turn-badge{font-family:'DM Mono',monospace;font-size:.75rem;opacity:.8;margin-left:auto;white-space:nowrap}
+#credits-badge{font-family:'DM Mono',monospace;font-size:.85rem;color:var(--wheat-light);font-weight:700;white-space:nowrap}
+
+/* METERS */
+#meters{display:flex;gap:8px;padding:6px 12px;background:rgba(61,43,31,.9);flex-shrink:0;flex-wrap:wrap}
+.meter{flex:1 1 110px;min-width:90px}
+.meter-label{font-size:.62rem;font-family:'DM Mono',monospace;text-transform:uppercase;letter-spacing:.8px;color:var(--wheat);display:flex;justify-content:space-between;margin-bottom:3px}
+.bar-track{height:10px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden;position:relative}
+.bar-fill{height:100%;border-radius:5px;transition:width .6s ease,background .4s}
+.bar-fill.danger{animation:pulse-danger .8s infinite alternate}
+@keyframes pulse-danger{from{opacity:1}to{opacity:.4}}
+#bar-prod{background:var(--wheat)}
+#bar-eco{background:var(--grass)}
+#bar-water{background:var(--water)}
+#bar-rep{background:#a5d6a7}
+#bar-carbon{background:#9575cd}
+
+/* MAIN */
+#game-wrap{display:flex;flex:1;overflow:hidden}
+
+/* FIELD */
+#field-section{flex:1;display:flex;flex-direction:column;padding:10px;overflow:hidden}
+#field-top{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+#field-title{font-family:'Playfair Display',serif;font-size:.95rem;color:var(--earth)}
+#market-ticker{background:var(--soil);color:var(--wheat-light);font-family:'DM Mono',monospace;font-size:.65rem;padding:3px 10px;border-radius:20px;white-space:nowrap;overflow:hidden;max-width:280px}
+
+#grid-container{flex:1;display:flex;flex-direction:column;overflow:hidden}
+#grid{
+  display:grid;
+  grid-template-columns:repeat(8,1fr);
+  gap:4px;
+  flex:1;
+}
+.cell{
+  border-radius:7px;border:2px solid transparent;cursor:pointer;position:relative;
+  transition:transform .12s,box-shadow .15s,border-color .2s;
+  background:#b5905a;display:flex;align-items:center;justify-content:center;
+  font-size:clamp(1rem,2.5vw,1.5rem);user-select:none;min-height:40px;
+  flex-direction:column;gap:1px;
+}
+.cell:hover{transform:scale(1.07);box-shadow:0 4px 14px rgba(0,0,0,.3);border-color:var(--wheat)}
+.cell.selected{border-color:#fff!important;box-shadow:0 0 0 3px var(--wheat)!important}
+.cell-age{font-size:.45rem;font-family:'DM Mono',monospace;opacity:.7;line-height:1}
+.cell-health{position:absolute;bottom:2px;left:2px;right:2px;height:3px;border-radius:2px;background:rgba(0,0,0,.2)}
+.cell-health-fill{height:100%;border-radius:2px;transition:width .4s}
+.cell-pest{position:absolute;top:1px;right:2px;font-size:.5rem}
+.cell-water-level{position:absolute;top:1px;left:2px;font-size:.5rem}
+
+/* cell types */
+.cell[data-type="empty"]{background:#c9a06a}
+.cell[data-type="soy"]{background:#6db86a}
+.cell[data-type="corn"]{background:#8bc34a}
+.cell[data-type="sugarcane"]{background:#33a850}
+.cell[data-type="cotton"]{background:#b2dfdb}
+.cell[data-type="coffee"]{background:#795548}
+.cell[data-type="organic"]{background:#81c784}
+.cell[data-type="forest"]{background:#2e7d32}
+.cell[data-type="riparian"]{background:#1b5e20}
+.cell[data-type="water"]{background:#29b6f6}
+.cell[data-type="solar"]{background:#fdd835}
+.cell[data-type="biodigester"]{background:#ab47bc}
+.cell[data-type="degraded"]{background:#8d6e63}
+.cell[data-type="burned"]{background:#4e342e}
+.cell[data-type="flooded"]{background:#0288d1}
+.cell[data-type="building"]{background:#78909c}
+
+/* SIDEBAR */
+#sidebar{width:var(--sidebar-w);background:var(--card);border-left:3px solid var(--earth);display:flex;flex-direction:column;overflow:hidden}
+#sidebar-tabs{display:flex;flex-shrink:0;border-bottom:2px solid #d4b96a}
+.tab-btn{flex:1;padding:7px 4px;border:none;background:transparent;font-family:'Nunito',sans-serif;font-size:.7rem;font-weight:700;cursor:pointer;color:#7a5c00;transition:background .15s}
+.tab-btn.active{background:var(--earth);color:var(--wheat)}
+#sidebar-content{flex:1;overflow-y:auto;padding:10px}
+
+/* panels */
+.panel{display:none}
+.panel.active{display:block}
+.side-section{margin-bottom:12px}
+.side-section h3{font-family:'Playfair Display',serif;font-size:.85rem;color:var(--earth);margin-bottom:6px;border-bottom:2px dashed #d4b96a;padding-bottom:3px}
+
+/* action buttons */
+.action-btn{
+  width:100%;display:flex;align-items:center;gap:6px;padding:6px 8px;border:none;
+  border-radius:7px;cursor:pointer;font-family:'Nunito',sans-serif;font-size:.75rem;
+  font-weight:700;margin-bottom:4px;transition:transform .1s,opacity .2s;text-align:left;
+}
+.action-btn:hover{transform:translateX(3px)}
+.action-btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.action-btn .icon{font-size:1rem;flex-shrink:0}
+.action-btn .label{flex:1}
+.action-btn .cost{font-size:.65rem;opacity:.75;font-family:'DM Mono',monospace;white-space:nowrap}
+.action-btn.locked{opacity:.3;filter:grayscale(1)}
+
+.btn-soy      {background:#daf0da;color:#1a5c18}
+.btn-corn     {background:#e8f5c0;color:#3a5000}
+.btn-sugarcane{background:#c8f0c8;color:#1a5018}
+.btn-cotton   {background:#e0f7fa;color:#006064}
+.btn-coffee   {background:#d7ccc8;color:#3e2723}
+.btn-organic  {background:#c8f0c4;color:#1a4c18}
+.btn-forest   {background:#a8dba8;color:#1b4a18}
+.btn-riparian {background:#80cbc4;color:#004d40}
+.btn-water    {background:#b3e5fc;color:#0d47a1}
+.btn-solar    {background:#fff9c4;color:#7a5c00}
+.btn-biodig   {background:#e1bee7;color:#4a148c}
+.btn-harvest  {background:#ffe082;color:#5a3e00}
+.btn-restore  {background:#ffe0b2;color:#7a3b00}
+.btn-irrigate {background:#b3e5fc;color:#01579b}
+.btn-pesticide{background:#f8bbd0;color:#880e4f}
+.btn-organic-ctrl{background:#dcedc8;color:#33691e}
+.btn-clear    {background:#ffcdd2;color:#8b0000}
+
+/* stat rows */
+.stat-row{display:flex;justify-content:space-between;font-size:.73rem;padding:3px 0;border-bottom:1px solid #e8e0cc}
+.stat-row .val{font-family:'DM Mono',monospace;font-weight:700}
+
+/* tech tree */
+.tech-item{display:flex;align-items:flex-start;gap:8px;padding:6px;border-radius:8px;margin-bottom:6px;border:2px solid #e0d4b0;background:#fffde7;cursor:pointer;transition:border-color .15s}
+.tech-item:hover:not(.researched):not(.locked-tech){border-color:var(--earth)}
+.tech-item.researched{background:#c8f0c4;border-color:var(--grass)}
+.tech-item.locked-tech{opacity:.4;cursor:not-allowed}
+.tech-icon{font-size:1.2rem;flex-shrink:0}
+.tech-name{font-size:.75rem;font-weight:700;color:var(--earth)}
+.tech-desc{font-size:.65rem;color:#5a4000;line-height:1.3}
+.tech-cost{font-size:.65rem;font-family:'DM Mono',monospace;color:#7a5000;margin-top:2px}
+
+/* missions */
+.mission-item{border:2px solid #d4b96a;border-radius:8px;padding:7px;margin-bottom:6px;background:#fffde7}
+.mission-item.done{background:#c8f0c4;border-color:var(--grass)}
+.mission-title{font-size:.75rem;font-weight:700;color:var(--earth)}
+.mission-desc{font-size:.65rem;color:#5a4000;margin-top:2px}
+.mission-progress{margin-top:5px;height:6px;border-radius:3px;background:#e0d4b0;overflow:hidden}
+.mission-bar{height:100%;border-radius:3px;background:var(--grass);transition:width .4s}
+.mission-reward{font-size:.65rem;font-family:'DM Mono',monospace;color:#7a5000;margin-top:3px}
+
+/* workers */
+.worker-slot{display:flex;align-items:center;gap:8px;padding:5px;border-radius:7px;background:#f0ece0;margin-bottom:4px}
+.worker-emoji{font-size:1.1rem}
+.worker-info{flex:1}
+.worker-name{font-size:.72rem;font-weight:700}
+.worker-skill{font-size:.62rem;color:#7a5c00}
+.worker-btn{padding:3px 8px;border:none;border-radius:5px;font-size:.65rem;font-weight:700;cursor:pointer;background:var(--earth);color:var(--wheat)}
+.worker-btn:disabled{opacity:.3;cursor:not-allowed}
+
+/* market */
+.market-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #e8e0cc;font-size:.72rem}
+.price-up{color:#1b5e20;font-weight:700}
+.price-down{color:#b71c1c;font-weight:700}
+.price-val{font-family:'DM Mono',monospace;font-size:.75rem}
+
+/* event */
+#event-box{border:2px solid var(--wheat);border-radius:10px;padding:8px;background:#fffde7;min-height:60px}
+#event-title{font-weight:700;font-size:.8rem;color:var(--earth);margin-bottom:3px}
+#event-desc{font-size:.72rem;line-height:1.4;color:#4a3700}
+#event-choices{margin-top:8px;display:flex;flex-direction:column;gap:4px}
+.event-choice-btn{padding:5px 8px;border:2px solid var(--earth);border-radius:7px;background:transparent;font-family:'Nunito',sans-serif;font-size:.7rem;font-weight:700;cursor:pointer;text-align:left;color:var(--earth);transition:background .15s}
+.event-choice-btn:hover{background:var(--wheat-light)}
+
+/* log */
+#log-list{list-style:none;font-size:.68rem;font-family:'DM Mono',monospace;display:flex;flex-direction:column;gap:2px}
+#log-list li{padding:2px 5px;border-radius:4px;background:#f0ece0;color:#3d2b1f}
+#log-list li.good{background:#c8f0c4;color:#1a4c18}
+#log-list li.bad{background:#ffcdd2;color:#7a0000}
+#log-list li.info{background:#e3f2fd;color:#0d47a1}
+
+/* cell info */
+#cell-info-box{border:2px solid #d4b96a;border-radius:8px;padding:8px;background:#fffde7;margin-bottom:8px;min-height:50px}
+#cell-info-name{font-weight:700;font-size:.8rem;color:var(--earth)}
+#cell-info-details{font-size:.68rem;color:#5a4000;line-height:1.5;margin-top:3px}
+
+/* bottom row */
+#bottom-bar{display:flex;gap:8px;align-items:center;flex-shrink:0;padding:6px 10px;background:rgba(61,43,31,.85);border-top:2px solid var(--wheat)}
+#btn-turn{
+  padding:8px 18px;background:var(--earth);color:var(--wheat);border:none;border-radius:8px;
+  font-family:'Playfair Display',serif;font-size:.9rem;font-weight:700;cursor:pointer;
+  letter-spacing:1px;transition:background .2s,transform .12s;white-space:nowrap;
+}
+#btn-turn:hover{background:var(--soil);transform:scale(1.03)}
+#actions-remaining{font-family:'DM Mono',monospace;font-size:.7rem;color:var(--wheat-light)}
+#tip-bar{flex:1;font-size:.68rem;color:rgba(255,255,255,.7);font-style:italic;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+
+/* toast */
+#toast{
+  position:fixed;bottom:60px;left:50%;transform:translateX(-50%) translateY(80px);
+  background:var(--soil);color:var(--wheat);padding:8px 20px;border-radius:25px;
+  font-size:.82rem;font-weight:700;transition:transform .35s cubic-bezier(.22,1,.36,1),opacity .35s;
+  opacity:0;pointer-events:none;z-index:999;max-width:90vw;text-align:center
+}
+#toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+
+/* modal */
+#modal{display:none;position:fixed;inset:0;background:rgba(20,10,0,.75);z-index:1000;align-items:center;justify-content:center}
+#modal.show{display:flex}
+#modal-box{
+  background:var(--card);border:4px solid var(--wheat);border-radius:16px;padding:28px 24px;
+  text-align:center;max-width:400px;width:92%;animation:popIn .4s cubic-bezier(.22,1,.36,1)
+}
+@keyframes popIn{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+#modal-box h2{font-family:'Playfair Display',serif;font-size:1.5rem;color:var(--earth)}
+#modal-box p{margin:10px 0;font-size:.85rem;line-height:1.5}
+#modal-score{font-family:'DM Mono',monospace;font-size:1.8rem;font-weight:700;color:var(--grass);margin:8px 0}
+.modal-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0;text-align:left}
+.modal-stat{font-size:.73rem;background:#f0ece0;padding:5px 8px;border-radius:6px}
+.modal-stat .ms-val{font-family:'DM Mono',monospace;font-weight:700;float:right}
+#btn-restart{margin-top:10px;padding:9px 26px;background:var(--grass);color:#fff;border:none;border-radius:8px;font-size:.95rem;font-weight:700;cursor:pointer;font-family:'Nunito',sans-serif}
+#btn-restart:hover{background:var(--forest)}
+
+/* notification bubble */
+.notif{
+  position:fixed;top:80px;right:16px;background:var(--soil);color:var(--wheat);
+  padding:8px 14px;border-radius:10px;font-size:.78rem;font-weight:700;
+  max-width:220px;z-index:900;box-shadow:0 4px 20px rgba(0,0,0,.4);
+  border-left:4px solid var(--wheat);animation:slideIn .3s ease
+}
+@keyframes slideIn{from{transform:translateX(240px);opacity:0}to{transform:translateX(0);opacity:1}}
+
+/* event modal overlay */
+#event-modal{display:none;position:fixed;inset:0;background:rgba(20,10,0,.65);z-index:800;align-items:center;justify-content:center}
+#event-modal.show{display:flex}
+#event-modal-box{
+  background:var(--card);border:4px solid var(--wheat);border-radius:14px;
+  padding:24px 20px;max-width:380px;width:92%;animation:popIn .3s ease
+}
+#event-modal-icon{font-size:2.5rem;text-align:center;margin-bottom:8px}
+#event-modal-title{font-family:'Playfair Display',serif;font-size:1.2rem;color:var(--earth);text-align:center;margin-bottom:6px}
+#event-modal-desc{font-size:.8rem;color:#4a3700;line-height:1.5;text-align:center;margin-bottom:12px}
+#event-modal-choices{display:flex;flex-direction:column;gap:6px}
+.em-choice{padding:8px 12px;border:2px solid var(--earth);border-radius:8px;background:transparent;font-family:'Nunito',sans-serif;font-size:.78rem;font-weight:700;cursor:pointer;text-align:left;color:var(--earth);transition:all .15s}
+.em-choice:hover{background:var(--wheat-light);border-color:var(--wheat)}
+.em-choice .em-effect{font-size:.65rem;font-family:'DM Mono',monospace;opacity:.7;display:block;margin-top:2px}
+
+/* responsivo */
+@media(max-width:700px){
+  #game-wrap{flex-direction:column}
+  #sidebar{width:100%;max-height:45vh;border-left:none;border-top:3px solid var(--earth)}
+  #grid{grid-template-columns:repeat(8,1fr)}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🌾 AgroBalance</h1>
+  <span id="season-badge" class="spring">PRIMAVERA</span>
+  <span id="turn-badge">Ano 1 · Turno 1/16</span>
+  <span style="margin-left:auto;display:flex;gap:12px;align-items:center">
+    <span id="market-ticker">Carregando mercado...</span>
+    <span id="credits-badge">💰 200 CR</span>
+  </span>
+</header>
+
+<div id="meters">
+  <div class="meter">
+    <div class="meter-label"><span>🌾 Produção</span><span id="val-prod">40</span></div>
+    <div class="bar-track"><div class="bar-fill" id="bar-prod" style="width:40%"></div></div>
+  </div>
+  <div class="meter">
+    <div class="meter-label"><span>🌿 Ecologia</span><span id="val-eco">55</span></div>
+    <div class="bar-track"><div class="bar-fill" id="bar-eco" style="width:55%"></div></div>
+  </div>
+  <div class="meter">
+    <div class="meter-label"><span>💧 Água</span><span id="val-water">65</span></div>
+    <div class="bar-track"><div class="bar-fill" id="bar-water" style="width:65%"></div></div>
+  </div>
+  <div class="meter">
+    <div class="meter-label"><span>🏆 Reputação</span><span id="val-rep">50</span></div>
+    <div class="bar-track"><div class="bar-fill" id="bar-rep" style="width:50%"></div></div>
+  </div>
+  <div class="meter">
+    <div class="meter-label"><span>🌍 CO₂</span><span id="val-carbon">40</span></div>
+    <div class="bar-track"><div class="bar-fill" id="bar-carbon" style="width:40%"></div></div>
+  </div>
+</div>
+
+<div id="game-wrap">
+
+  <!-- FIELD -->
+  <div id="field-section">
+    <div id="field-top">
+      <div id="field-title">🗺️ Fazenda — <span id="farm-name">Rancho Verde</span></div>
+    </div>
+    <div id="grid-container">
+      <div id="grid"></div>
+    </div>
+    <div id="cell-info-box">
+      <div id="cell-info-name">← Clique em uma célula para inspecionar</div>
+      <div id="cell-info-details"></div>
+    </div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <div id="sidebar-tabs">
+      <button class="tab-btn active" data-tab="actions">⚙️ Ações</button>
+      <button class="tab-btn" data-tab="tech">🔬 Tecno</button>
+      <button class="tab-btn" data-tab="market">📈 Mercado</button>
+      <button class="tab-btn" data-tab="missions">🎯 Missões</button>
+      <button class="tab-btn" data-tab="log">📋 Log</button>
+    </div>
+    <div id="sidebar-content">
+
+      <!-- ACTIONS PANEL -->
+      <div class="panel active" id="panel-actions">
+        <div class="side-section">
+          <h3>🌱 Plantar Culturas</h3>
+          <button class="action-btn btn-soy"       data-action="plant" data-crop="soy">
+            <span class="icon">🫘</span><span class="label">Soja</span><span class="cost">15CR·8💧</span>
+          </button>
+          <button class="action-btn btn-corn"      data-action="plant" data-crop="corn">
+            <span class="icon">🌽</span><span class="label">Milho</span><span class="cost">12CR·6💧</span>
+          </button>
+          <button class="action-btn btn-sugarcane" data-action="plant" data-crop="sugarcane">
+            <span class="icon">🎋</span><span class="label">Cana-de-açúcar</span><span class="cost">18CR·12💧</span>
+          </button>
+          <button class="action-btn btn-cotton"    data-action="plant" data-crop="cotton">
+            <span class="icon">🌸</span><span class="label">Algodão</span><span class="cost">20CR·10💧</span>
+          </button>
+          <button class="action-btn btn-coffee"    data-action="plant" data-crop="coffee">
+            <span class="icon">☕</span><span class="label">Café</span><span class="cost">25CR·5💧</span>
+          </button>
+          <button class="action-btn btn-organic"   data-action="plant" data-crop="organic" id="btn-organic">
+            <span class="icon">🥦</span><span class="label">Orgânico</span><span class="cost">22CR·7💧</span>
+          </button>
+        </div>
+        <div class="side-section">
+          <h3>🌳 Conservação</h3>
+          <button class="action-btn btn-forest"   data-action="forest">
+            <span class="icon">🌳</span><span class="label">Reflorestar</span><span class="cost">10CR·4💧</span>
+          </button>
+          <button class="action-btn btn-riparian" data-action="riparian">
+            <span class="icon">🌿</span><span class="label">Mata Ciliar</span><span class="cost">14CR·2💧</span>
+          </button>
+          <button class="action-btn btn-water"    data-action="water">
+            <span class="icon">💧</span><span class="label">Reservatório</span><span class="cost">30CR</span>
+          </button>
+          <button class="action-btn btn-solar"    data-action="solar">
+            <span class="icon">☀️</span><span class="label">Energia Solar</span><span class="cost">40CR</span>
+          </button>
+          <button class="action-btn btn-biodig"   data-action="biodigester" id="btn-biodig">
+            <span class="icon">♻️</span><span class="label">Biodigestor</span><span class="cost">35CR</span>
+          </button>
+        </div>
+        <div class="side-section">
+          <h3>🚜 Manejo</h3>
+          <button class="action-btn btn-harvest"   data-action="harvest">
+            <span class="icon">🚜</span><span class="label">Colher</span><span class="cost">+CR</span>
+          </button>
+          <button class="action-btn btn-irrigate"  data-action="irrigate">
+            <span class="icon">🚿</span><span class="label">Irrigar</span><span class="cost">5💧</span>
+          </button>
+          <button class="action-btn btn-pesticide" data-action="pesticide">
+            <span class="icon">🧪</span><span class="label">Agrotóxico</span><span class="cost">8CR·-eco</span>
+          </button>
+          <button class="action-btn btn-organic-ctrl" data-action="orgcontrol" id="btn-orgctrl">
+            <span class="icon">🐞</span><span class="label">Controle Biológico</span><span class="cost">15CR</span>
+          </button>
+          <button class="action-btn btn-restore"   data-action="restore">
+            <span class="icon">🌱</span><span class="label">Recuperar Solo</span><span class="cost">20CR</span>
+          </button>
+          <button class="action-btn btn-clear"     data-action="clear">
+            <span class="icon">🪓</span><span class="label">Desmatar ⚠️</span><span class="cost">+10CR</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- TECH PANEL -->
+      <div class="panel" id="panel-tech">
+        <div class="side-section">
+          <h3>🔬 Pesquisa & Tecnologia</h3>
+          <div style="font-size:.7rem;color:#7a5c00;margin-bottom:8px">Pontos de Pesquisa: <b id="research-pts">0</b> PR</div>
+          <div id="tech-list"></div>
+        </div>
+      </div>
+
+      <!-- MARKET PANEL -->
+      <div class="panel" id="panel-market">
+        <div class="side-section">
+          <h3>📈 Preços do Mercado</h3>
+          <div style="font-size:.68rem;color:#7a5c00;margin-bottom:8px">Atualiza a cada ano. Venda sua colheita estrategicamente.</div>
+          <div id="market-prices"></div>
+          <div style="margin-top:8px;font-size:.68rem;color:#5a4000">
+            <b>Tendência próx. ano:</b><br><span id="market-forecast"></span>
+          </div>
+        </div>
+        <div class="side-section">
+          <h3>📦 Estoque</h3>
+          <div id="stock-list"></div>
+          <button id="btn-sell-all" style="margin-top:6px;width:100%;padding:6px;background:var(--earth);color:var(--wheat);border:none;border-radius:7px;font-weight:700;cursor:pointer;font-size:.78rem">💰 Vender tudo</button>
+        </div>
+      </div>
+
+      <!-- MISSIONS -->
+      <div class="panel" id="panel-missions">
+        <div class="side-section">
+          <h3>🎯 Objetivos Ativos</h3>
+          <div id="missions-list"></div>
+        </div>
+      </div>
+
+      <!-- LOG -->
+      <div class="panel" id="panel-log">
+        <div class="side-section">
+          <h3>📋 Histórico</h3>
+          <ul id="log-list"></ul>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div id="bottom-bar">
+  <button id="btn-turn">⏭ Avançar Estação</button>
+  <span id="actions-remaining">Ações: ∞</span>
+  <span id="tip-bar">💡 Mata ciliar às margens de rios protege recursos hídricos.</span>
+</div>
+
+<div id="toast"></div>
+<div id="modal">
+  <div id="modal-box">
+    <h2 id="modal-title">Fim da Gestão</h2>
+    <p id="modal-desc"></p>
+    <div id="modal-score"></div>
+    <div class="modal-stats" id="modal-stats"></div>
+    <button id="btn-restart">🔄 Novo Jogo</button>
+  </div>
+</div>
+
+<!-- EVENT MODAL -->
+<div id="event-modal">
+  <div id="event-modal-box">
+    <div id="event-modal-icon"></div>
+    <div id="event-modal-title"></div>
+    <div id="event-modal-desc"></div>
+    <div id="event-modal-choices"></div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+//  CONSTANTS & DATA
+// ══════════════════════════════════════════
+const COLS=8,ROWS=6,TOTAL=COLS*ROWS,MAX_TURNS=16;
+const SEASONS=['spring','summer','autumn','winter'];
+const SEASON_NAMES=['🌸 Primavera','☀️ Verão','🍂 Outono','❄️ Inverno'];
+const SEASON_SHORT=['PRIMAVERA','VERÃO','OUTONO','INVERNO'];
+
+const CROP_DEFS={
+  soy:      {emoji:'🫘',name:'Soja',      cost:15,water:8, growTime:2,harvestBase:30,eco:-1,carbon:-2},
+  corn:     {emoji:'🌽',name:'Milho',     cost:12,water:6, growTime:2,harvestBase:25,eco:-1,carbon:-1},
+  sugarcane:{emoji:'🎋',name:'Cana',      cost:18,water:12,growTime:3,harvestBase:40,eco:-2,carbon:+1},
+  cotton:   {emoji:'🌸',name:'Algodão',   cost:20,water:10,growTime:2,harvestBase:35,eco:-2,carbon:-2},
+  coffee:   {emoji:'☕',name:'Café',      cost:25,water:5, growTime:3,harvestBase:50,eco:0, carbon:0},
+  organic:  {emoji:'🥦',name:'Orgânico',  cost:22,water:7, growTime:2,harvestBase:28,eco:+3,carbon:+2},
+};
+const CELL_NAMES={
+  empty:'Solo Vazio',soy:'Lavoura de Soja',corn:'Lavoura de Milho',
+  sugarcane:'Canavial',cotton:'Lavoura de Algodão',coffee:'Cafezal',organic:'Lavoura Orgânica',
+  forest:'Floresta',riparian:'Mata Ciliar',water:'Reservatório',
+  solar:'Painel Solar',biodigester:'Biodigestor',
+  degraded:'Solo Degradado',burned:'Solo Queimado',flooded:'Área Alagada',building:'Construção',
+};
+const CELL_EMOJI={
+  empty:'🟫',soy:'🫘',corn:'🌽',sugarcane:'🎋',cotton:'🌸',coffee:'☕',organic:'🥦',
+  forest:'🌳',riparian:'🌿',water:'💧',solar:'☀️',biodigester:'♻️',
+  degraded:'🏜️',burned:'🔥',flooded:'🌊',building:'🏗️',
+};
+const CROPS=['soy','corn','sugarcane','cotton','coffee','organic'];
+
+// Technology tree
+const TECHS=[
+  {id:'drip',name:'Irrigação por Gotejamento',icon:'💧',desc:'Reduz consumo de água em 40% nas lavouras.',cost:15,requires:[],effect:{waterEfficiency:.6}},
+  {id:'precision',name:'Agricultura de Precisão',icon:'🛰️',desc:'Aumenta rendimento das colheitas em 25%.',cost:20,requires:[],effect:{harvestBonus:1.25}},
+  {id:'noTill',name:'Plantio Direto',icon:'🌱',desc:'Reduz degradação do solo. Solo se recupera passivamente.',cost:12,requires:[],effect:{soilProtect:true}},
+  {id:'bioControl',name:'Controle Biológico Avançado',icon:'🐝',desc:'Pragas causam 50% menos dano.',cost:18,requires:['noTill'],effect:{pestResist:.5}},
+  {id:'organic_cert',name:'Certificação Orgânica',icon:'🥗',desc:'Lavouras orgânicas valem +60% no mercado.',cost:25,requires:['bioControl'],effect:{organicBonus:1.6}},
+  {id:'solar_adv',name:'Solar Avançada',icon:'⚡',desc:'Painéis solares geram +5 créditos/estação.',cost:20,requires:[],effect:{solarIncome:5}},
+  {id:'biogas',name:'Biogás',icon:'🔥',desc:'Biodigestores geram +8 créditos/estação e reduzem CO₂.',cost:22,requires:['solar_adv'],effect:{biogasBonus:8}},
+  {id:'agroforestry',name:'Agrofloresta',icon:'🌳',desc:'Florestas adjacentes a lavouras dão +15% na colheita.',cost:20,requires:['noTill'],effect:{agrofBonus:1.15}},
+  {id:'carbon_credit',name:'Crédito de Carbono',icon:'🌍',desc:'Cada 10pts de CO₂ gera 5CR por estação.',cost:30,requires:['agroforestry'],effect:{carbonCredit:true}},
+  {id:'water_harvest',name:'Captação de Chuva',icon:'🌧️',desc:'Reservatórios acumulam +50% mais água.',cost:18,requires:['drip'],effect:{waterCapture:1.5}},
+];
+
+// Events with choices
+const EVENTS=[
+  {
+    id:'drought',icon:'☀️',title:'Seca Intensa',
+    desc:'O calor extremo ameaça as lavouras. Como você vai responder?',
+    choices:[
+      {text:'🚿 Irrigação emergencial',effect:{water:-20,prod:-5,credits:-15},desc:'-20💧 -15CR, protege lavouras'},
+      {text:'💸 Aceitar as perdas',effect:{water:-5,prod:-20,eco:+5},desc:'-20 prod, +5 eco'},
+    ]
+  },
+  {
+    id:'rain',icon:'🌧️',title:'Chuva Abundante',
+    desc:'A chuva chegou em boa hora! Mas pode haver alagamento em áreas baixas.',
+    choices:[
+      {text:'💧 Reter nos reservatórios',effect:{water:+20,eco:+5,prod:+8},desc:'+20💧 +5eco'},
+      {text:'🌊 Deixar escoar livremente',effect:{water:+5,eco:-5,prod:+15},desc:'+15 prod, risco de erosão'},
+    ]
+  },
+  {
+    id:'fire',icon:'🔥',title:'Risco de Incêndio',
+    desc:'Condições secas aumentaram o risco de incêndio. Tome uma decisão.',
+    choices:[
+      {text:'🚒 Aceiro e controle',effect:{credits:-25,eco:+5},desc:'-25CR, protege área'},
+      {text:'🤞 Arriscar sem custo',effect:{fireRisk:true,eco:-5},desc:'Pode queimar células'},
+    ]
+  },
+  {
+    id:'pest',icon:'🦗',title:'Praga nas Lavouras',
+    desc:'Uma praga se alastrou. Como vai combatê-la?',
+    choices:[
+      {text:'🧪 Agrotóxico intensivo',effect:{prod:+5,eco:-15,rep:-8},desc:'+5 prod, -15 eco'},
+      {text:'🐞 Controle biológico',effect:{prod:-8,eco:+5,rep:+5,credits:-10},desc:'-8 prod, +5 eco'},
+      {text:'🌿 Rotação de culturas',effect:{prod:-12,eco:+8,rep:+8},desc:'Perda na produção'},
+    ]
+  },
+  {
+    id:'market_boom',icon:'📈',title:'Alta no Mercado',
+    desc:'Os preços internacionais subiram. É hora de vender ou expandir?',
+    choices:[
+      {text:'💰 Vender estoque agora',effect:{marketBonus:1.5},desc:'Bônus de 50% nesta venda'},
+      {text:'🌾 Expandir lavouras',effect:{credits:+20,prod:+10},desc:'+20CR para plantio'},
+    ]
+  },
+  {
+    id:'inspection',icon:'🏛️',title:'Fiscalização Ambiental',
+    desc:'O IBAMA visitará sua fazenda. O relatório depende da sua ecologia.',
+    choices:[
+      {text:'📋 Transparência total',effect:{reputationCheck:true},desc:'Reputação afeta resultado'},
+      {text:'💼 Negociar acordo',effect:{credits:-30,rep:+5},desc:'-30CR, evita penalidade'},
+    ]
+  },
+  {
+    id:'tech_grant',icon:'🔬',title:'Edital de Inovação',
+    desc:'O governo oferece verba para pesquisa sustentável.',
+    choices:[
+      {text:'📝 Participar do edital',effect:{researchPts:+15,credits:-10},desc:'+15 PR, -10CR'},
+      {text:'🚀 Investimento próprio',effect:{researchPts:+8,credits:-20},desc:'+8 PR, -20CR imediato'},
+    ]
+  },
+  {
+    id:'normal',icon:'🌤️',title:'Estação Tranquila',
+    desc:'Um período calmo. Bom para consolidar suas operações.',
+    choices:[
+      {text:'📈 Foco em produção',effect:{prod:+8,eco:-3,credits:+15},desc:'+8 prod, +15CR'},
+      {text:'🌿 Foco em ecologia',effect:{eco:+10,rep:+5,researchPts:+3},desc:'+10 eco, +5 rep'},
+      {text:'⚖️ Equilíbrio',effect:{prod:+4,eco:+4,credits:+8},desc:'Balanced'},
+    ]
+  },
+];
+
+// Missions
+const ALL_MISSIONS=[
+  {id:'m1',title:'Pioneiro Verde',desc:'Plante 3 florestas na sua fazenda.',reward:{credits:30,researchPts:5},check:()=>cells.filter(c=>c.type==='forest').length>=3},
+  {id:'m2',title:'Hidratação',desc:'Construa 2 reservatórios.',reward:{credits:25,water:15},check:()=>cells.filter(c=>c.type==='water').length>=2},
+  {id:'m3',title:'Energia Limpa',desc:'Instale 3 painéis solares.',reward:{credits:35,rep:10},check:()=>cells.filter(c=>c.type==='solar').length>=3},
+  {id:'m4',title:'Agro Produtivo',desc:'Tenha 6 lavouras em produção.',reward:{credits:40},check:()=>cells.filter(c=>CROPS.includes(c.type)).length>=6},
+  {id:'m5',title:'Solo Saudável',desc:'Restaure 2 solos degradados.',reward:{credits:20,eco:10},check:()=>state.restoredSoils>=2},
+  {id:'m6',title:'Pesquisador',desc:'Pesquise 2 tecnologias.',reward:{credits:30,researchPts:10},check:()=>state.techs.size>=2},
+  {id:'m7',title:'Equilíbrio Perfeito',desc:'Mantenha Produção e Ecologia acima de 60 ao mesmo tempo.',reward:{credits:50,rep:15},check:()=>state.prod>=60&&state.eco>=60},
+  {id:'m8',title:'Zero Desmatamento',desc:'Complete 4 estações sem desmatar.',reward:{rep:20,credits:40},check:()=>state.turnsNoClear>=4},
+  {id:'m9',title:'Exportador',desc:'Venda 200CR em colheitas.',reward:{rep:10,credits:60},check:()=>state.totalSold>=200},
+  {id:'m10',title:'Biodiversidade',desc:'Tenha 4 tipos diferentes de culturas.',reward:{eco:15,rep:10,credits:30},check:()=>new Set(cells.filter(c=>CROPS.includes(c.type)).map(c=>c.type)).size>=4},
+];
+
+// ══════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════
+let cells,state;
+
+function initState(){
+  // initial grid
+  cells=[];
+  for(let i=0;i<TOTAL;i++){
+    let type='empty';
+    if(i===0||i===1) type='soy';
+    else if(i===8||i===9) type='corn';
+    else if(i===COLS*2) type='forest';
+    else if(i===COLS*3) type='forest';
+    cells.push({type,age:type!=='empty'?1:0,health:100,pest:false,irrigated:false,harvested:false,stock:0});
+  }
+  state={
+    prod:40,eco:55,water:65,rep:50,carbon:40,
+    credits:200,turn:1,seasonIdx:0,
+    researchPts:0,techs:new Set(),
+    marketPrices:{soy:1.0,corn:0.9,sugarcane:1.1,cotton:1.2,coffee:1.5,organic:1.3},
+    marketTrend:{},
+    stock:{soy:0,corn:0,sugarcane:0,cotton:0,coffee:0,organic:0},
+    missions:ALL_MISSIONS.map(m=>({...m,done:false})),
+    selected:null,gameOver:false,pendingEvent:null,
+    restoredSoils:0,turnsNoClear:0,totalSold:0,
+    notifications:[],
+    marketBonus:1,
+  };
+  updateMarketTrend();
+}
+
+// ══════════════════════════════════════════
+//  RENDER
+// ══════════════════════════════════════════
+const gridEl=document.getElementById('grid');
+const logEl=document.getElementById('log-list');
+
+function render(){
+  renderGrid();
+  renderMeters();
+  renderHUD();
+  renderCellInfo();
+  renderMarket();
+  renderTech();
+  renderMissions();
+  renderStock();
+}
+
+function renderGrid(){
+  gridEl.innerHTML='';
+  cells.forEach((c,i)=>{
+    const div=document.createElement('div');
+    div.className='cell'+(state.selected===i?' selected':'');
+    div.dataset.type=c.type;
+    // emoji + age indicator
+    let inner=CELL_EMOJI[c.type]||'❓';
+    if(CROPS.includes(c.type)&&c.age>0){
+      const def=CROP_DEFS[c.type];
+      const pct=Math.min(100,Math.round(c.age/def.growTime*100));
+      inner=`${CELL_EMOJI[c.type]}<span class="cell-age">${pct}%${c.harvested?'✓':''}</span>`;
+    }
+    // pest indicator
+    if(c.pest) inner+=`<span class="cell-pest">🦗</span>`;
+    // irrigated
+    if(c.irrigated) inner+=`<span class="cell-water-level">💦</span>`;
+    div.innerHTML=inner;
+    // health bar for crops
+    if(CROPS.includes(c.type)){
+      const hb=document.createElement('div');hb.className='cell-health';
+      const hf=document.createElement('div');hf.className='cell-health-fill';
+      hf.style.width=c.health+'%';
+      hf.style.background=c.health>60?'#4caf50':c.health>30?'#ff9800':'#f44336';
+      hb.appendChild(hf);div.appendChild(hb);
+    }
+    div.addEventListener('click',()=>selectCell(i));
+    gridEl.appendChild(div);
+  });
+}
+
+function renderMeters(){
+  const cl=v=>Math.max(0,Math.min(100,v));
+  const set=(id,v)=>{
+    document.getElementById('val-'+id).textContent=Math.round(cl(v));
+    const bar=document.getElementById('bar-'+id);
+    bar.style.width=cl(v)+'%';
+    bar.classList.toggle('danger',v<20);
+  };
+  set('prod',state.prod);set('eco',state.eco);set('water',state.water);
+  set('rep',state.rep);set('carbon',state.carbon);
+}
+
+function renderHUD(){
+  document.getElementById('credits-badge').textContent=`💰 ${state.credits} CR`;
+  document.getElementById('turn-badge').textContent=`Ano ${Math.ceil(state.turn/4)} · Turno ${state.turn}/${MAX_TURNS}`;
+  const si=state.seasonIdx%4;
+  const badge=document.getElementById('season-badge');
+  badge.textContent=SEASON_SHORT[si];
+  badge.className='';badge.classList.add('season-badge',SEASONS[si]);
+  document.getElementById('research-pts').textContent=state.researchPts;
+  // market ticker
+  const prices=Object.entries(state.marketPrices).map(([k,v])=>`${CELL_EMOJI[k]} ${CROP_DEFS[k]?.name||k}: ${(v*100).toFixed(0)}%`).join('  ·  ');
+  document.getElementById('market-ticker').textContent='💹 '+prices;
+}
+
+function renderCellInfo(){
+  if(state.selected===null){
+    document.getElementById('cell-info-name').textContent='← Clique em uma célula para inspecionar';
+    document.getElementById('cell-info-details').innerHTML='';
+    return;
+  }
+  const c=cells[state.selected];const def=CROP_DEFS[c.type];
+  document.getElementById('cell-info-name').textContent=`#${state.selected+1} — ${CELL_NAMES[c.type]||c.type} ${CELL_EMOJI[c.type]||''}`;
+  let det='';
+  if(CROPS.includes(c.type)){
+    const mature=c.age>=def.growTime;
+    det+=`Saúde: ${c.health}% | Maturidade: ${mature?'✅ Pronta':'🕐 '+Math.round(c.age/def.growTime*100)+'%'}<br>`;
+    det+=`Pragas: ${c.pest?'🦗 Infestada':'✅ Limpa'} | Irrigada: ${c.irrigated?'💦 Sim':'❌ Não'}<br>`;
+    det+=`Colhida: ${c.harvested?'✅ Sim':'❌ Aguarda colheita'}<br>`;
+    const price=state.marketPrices[c.type]||1;
+    det+=`Preço atual: ${(price*100).toFixed(0)}% do base`;
+  }else if(c.type==='forest'||c.type==='riparian'){
+    det+=`Maturidade: ${c.age} estações | Benefício eco: +${c.type==='riparian'?'8':'6'}/turno`;
+  }else if(c.type==='water'){
+    det+=`Armazena água. Contribui +3💧/estação ao reservatório.`;
+  }else if(c.type==='degraded'||c.type==='burned'){
+    det+=`⚠️ Solo precisa ser recuperado (custo: 20CR)`;
+  }
+  document.getElementById('cell-info-details').innerHTML=det||'Terreno sem uso.';
+}
+
+function renderMarket(){
+  const mp=document.getElementById('market-prices');
+  mp.innerHTML='';
+  Object.entries(state.marketPrices).forEach(([crop,price])=>{
+    const def=CROP_DEFS[crop];if(!def)return;
+    const trend=state.marketTrend[crop]||0;
+    const row=document.createElement('div');row.className='market-row';
+    const dir=trend>0?'▲':'▼';const cls=trend>0?'price-up':'price-down';
+    row.innerHTML=`<span>${def.emoji} ${def.name}</span><span class="${cls}">${dir}</span><span class="price-val">${(price*def.harvestBase).toFixed(0)} CR</span>`;
+    mp.appendChild(row);
+  });
+  // forecast
+  const fc=document.getElementById('market-forecast');
+  const lines=Object.entries(state.marketTrend).map(([k,v])=>{
+    const d=CROP_DEFS[k];return d?`${d.emoji}${d.name}: ${v>0?'📈 Alta':'📉 Baixa'}`:'';
+  }).filter(Boolean).join(' · ');
+  fc.textContent=lines||'Mercado estável.';
+}
+
+function renderTech(){
+  const list=document.getElementById('tech-list');list.innerHTML='';
+  TECHS.forEach(t=>{
+    const researched=state.techs.has(t.id);
+    const reqMet=t.requires.every(r=>state.techs.has(r));
+    const canAfford=state.researchPts>=t.cost;
+    const div=document.createElement('div');
+    div.className='tech-item'+(researched?' researched':'')+(!reqMet?' locked-tech':'');
+    div.innerHTML=`<div class="tech-icon">${t.icon}</div>
+      <div><div class="tech-name">${t.name}${researched?' ✅':''}</div>
+      <div class="tech-desc">${t.desc}</div>
+      <div class="tech-cost">${researched?'Pesquisado':!reqMet?`🔒 Requer: ${t.requires.join(', ')}`:`${t.cost} PR${canAfford?'':' (insuficiente)'}`}</div></div>`;
+    if(!researched&&reqMet&&canAfford){
+      div.addEventListener('click',()=>researchTech(t.id));
+    }
+    list.appendChild(div);
+  });
+}
+
+function renderMissions(){
+  const list=document.getElementById('missions-list');list.innerHTML='';
+  state.missions.forEach(m=>{
+    m.done=m.done||m.check();
+    const div=document.createElement('div');div.className='mission-item'+(m.done?' done':'');
+    const rewardStr=Object.entries(m.reward).map(([k,v])=>`+${v} ${k==='credits'?'CR':k==='researchPts'?'PR':k}`).join(' ');
+    div.innerHTML=`<div class="mission-title">${m.done?'✅ ':''} ${m.title}</div>
+      <div class="mission-desc">${m.desc}</div>
+      <div class="mission-reward">🎁 ${rewardStr}</div>`;
+    list.appendChild(div);
+  });
+}
+
+function renderStock(){
+  const sl=document.getElementById('stock-list');sl.innerHTML='';
+  let hasStock=false;
+  Object.entries(state.stock).forEach(([crop,qty])=>{
+    if(qty<=0)return;
+    hasStock=true;
+    const def=CROP_DEFS[crop];if(!def)return;
+    const val=(state.marketPrices[crop]*def.harvestBase*qty).toFixed(0);
+    const row=document.createElement('div');row.className='stat-row';
+    row.innerHTML=`<span>${def.emoji} ${def.name} x${qty}</span><span class="val">${val}CR</span>`;
+    sl.appendChild(row);
+  });
+  if(!hasStock){const e=document.createElement('div');e.style.cssText='font-size:.7rem;color:#9a8060;padding:4px';e.textContent='Estoque vazio.';sl.appendChild(e);}
+}
+
+// ══════════════════════════════════════════
+//  SELECTION
+// ══════════════════════════════════════════
+function selectCell(i){
+  state.selected=(state.selected===i)?null:i;
+  render();
+}
+
+// ══════════════════════════════════════════
+//  ADJACENCY HELPERS
+// ══════════════════════════════════════════
+function getNeighbors(i){
+  const r=Math.floor(i/COLS),c=i%COLS,nb=[];
+  if(r>0)nb.push(i-COLS);if(r<ROWS-1)nb.push(i+COLS);
+  if(c>0)nb.push(i-1);if(c<COLS-1)nb.push(i+1);
+  return nb;
+}
+function countAdjType(i,type){return getNeighbors(i).filter(n=>cells[n].type===type).length}
+
+// ══════════════════════════════════════════
+//  ACTIONS
+// ══════════════════════════════════════════
+function doAction(action,crop){
+  if(state.gameOver)return;
+  const sel=state.selected;
+  if(sel===null)return toast('⬅️ Selecione uma célula primeiro!');
+  const c=cells[sel];
+
+  if(action==='plant'){
+    if(!['empty'].includes(c.type))return toast('❌ Solo não disponível para plantio.');
+    const def=CROP_DEFS[crop];if(!def)return;
+    const waterCost=state.techs.has('drip')?Math.round(def.water*(state.techs.has('drip')?0.6:1)):def.water;
+    if(state.credits<def.cost)return toast(`❌ Créditos insuficientes! (${def.cost}CR)`);
+    if(state.water<waterCost)return toast(`❌ Água insuficiente! (${waterCost}💧)`);
+    if(crop==='organic'&&!state.techs.has('noTill')&&!confirm('Cultivo orgânico sem Plantio Direto é menos eficiente. Continuar?'))return;
+    state.credits-=def.cost;state.water-=waterCost;
+    c.type=crop;c.age=0;c.health=100;c.pest=false;c.irrigated=false;c.harvested=false;c.stock=0;
+    log(`${def.emoji} ${def.name} plantada.`,'good');
+    recalcMeters();render();return;
+  }
+  if(action==='forest'){
+    if(!['empty','degraded'].includes(c.type))return toast('❌ Só pode reflorestar em solo vazio ou degradado.');
+    if(state.credits<10)return toast('❌ Créditos insuficientes! (10CR)');
+    if(state.water<4)return toast('❌ Água insuficiente!');
+    state.credits-=10;state.water-=4;c.type='forest';c.age=1;
+    log('🌳 Floresta plantada.','good');
+    recalcMeters();render();return;
+  }
+  if(action==='riparian'){
+    if(!['empty','degraded'].includes(c.type))return toast('❌ Só em solo vazio ou degradado.');
+    if(state.credits<14)return toast('❌ Créditos insuficientes! (14CR)');
+    state.credits-=14;c.type='riparian';c.age=1;
+    log('🌿 Mata ciliar plantada. +eco e +water passivos.','good');
+    state.eco=clamp(state.eco+3);state.water=clamp(state.water+5);
+    recalcMeters();render();return;
+  }
+  if(action==='water'){
+    if(!['empty','degraded'].includes(c.type))return toast('❌ Só em solo vazio ou degradado.');
+    if(state.credits<30)return toast('❌ Créditos insuficientes! (30CR)');
+    state.credits-=30;c.type='water';c.age=0;
+    const bonus=state.techs.has('water_harvest')?20:15;
+    state.water=clamp(state.water+bonus);
+    log('💧 Reservatório construído. +'+bonus+'💧','good');
+    recalcMeters();render();return;
+  }
+  if(action==='solar'){
+    if(!['empty'].includes(c.type))return toast('❌ Só em solo vazio.');
+    if(state.credits<40)return toast('❌ Créditos insuficientes! (40CR)');
+    state.credits-=40;c.type='solar';c.age=0;
+    state.rep=clamp(state.rep+5);state.carbon=clamp(state.carbon+8);
+    log('☀️ Painel solar instalado. +rep, +CO₂ compensado.','good');
+    recalcMeters();render();return;
+  }
+  if(action==='biodigester'){
+    if(!['empty'].includes(c.type))return toast('❌ Só em solo vazio.');
+    if(state.credits<35)return toast('❌ Créditos insuficientes! (35CR)');
+    if(!state.techs.has('biogas'))return toast('🔒 Pesquise Biogás primeiro!');
+    state.credits-=35;c.type='biodigester';c.age=0;
+    log('♻️ Biodigestor instalado.','good');
+    recalcMeters();render();return;
+  }
+  if(action==='harvest'){
+    if(!CROPS.includes(c.type))return toast('❌ Não é uma lavoura colhível!');
+    const def=CROP_DEFS[c.type];
+    if(c.age<def.growTime)return toast(`⏳ Lavoura ainda crescendo! (${Math.round(c.age/def.growTime*100)}%)`);
+    if(c.harvested)return toast('✅ Já colhida nesta estação!');
+    // calculate yield
+    const adjForests=countAdjType(sel,'forest');const adjRiparian=countAdjType(sel,'riparian');
+    let qty=1;
+    if(state.techs.has('precision'))qty=Math.round(qty*1.25);
+    if(state.techs.has('agroforestry')&&(adjForests+adjRiparian)>0)qty=Math.round(qty*1.15);
+    if(c.irrigated)qty=Math.round(qty*1.1);
+    if(c.pest)qty=Math.round(qty*0.5);
+    if(c.health<50)qty=Math.round(qty*0.7);
+    c.harvested=true;c.age=0;// ready for next planting
+    state.stock[c.type]=(state.stock[c.type]||0)+qty;
+    log(`🚜 ${def.emoji} ${def.name} colhida! +${qty} unidade(s) no estoque.`,'good');
+    state.prod=clamp(state.prod+5);
+    render();return;
+  }
+  if(action==='irrigate'){
+    if(!CROPS.includes(c.type))return toast('❌ Só irriga lavouras!');
+    if(c.irrigated)return toast('💦 Já irrigada!');
+    if(state.water<5)return toast('❌ Água insuficiente!');
+    state.water-=5;c.irrigated=true;c.health=Math.min(100,c.health+15);
+    log('🚿 Lavoura irrigada. +saúde','good');
+    render();return;
+  }
+  if(action==='pesticide'){
+    if(!CROPS.includes(c.type))return toast('❌ Só usa em lavouras!');
+    if(state.credits<8)return toast('❌ Créditos insuficientes! (8CR)');
+    state.credits-=8;c.pest=false;c.health=Math.min(100,c.health+20);
+    state.eco=clamp(state.eco-8);state.rep=clamp(state.rep-3);
+    log('🧪 Agrotóxico aplicado. -eco, +saúde.','bad');
+    render();return;
+  }
+  if(action==='orgcontrol'){
+    if(!CROPS.includes(c.type))return toast('❌ Só usa em lavouras!');
+    if(state.credits<15)return toast('❌ Créditos insuficientes! (15CR)');
+    state.credits-=15;c.pest=false;c.health=Math.min(100,c.health+10);
+    state.eco=clamp(state.eco+2);state.rep=clamp(state.rep+2);
+    log('🐞 Controle biológico aplicado. +eco','good');
+    render();return;
+  }
+  if(action==='restore'){
+    if(!['degraded','burned'].includes(c.type))return toast('❌ Só restaura solo degradado ou queimado!');
+    if(state.credits<20)return toast('❌ Créditos insuficientes! (20CR)');
+    state.credits-=20;c.type='empty';c.age=0;c.health=100;
+    state.eco=clamp(state.eco+5);state.rep=clamp(state.rep+3);
+    state.restoredSoils++;
+    log('🌱 Solo recuperado! +eco','good');
+    recalcMeters();render();return;
+  }
+  if(action==='clear'){
+    if(['empty','degraded','burned'].includes(c.type))return toast('❌ Nada para remover aqui.');
+    if(!confirm(`⚠️ Desmatar "${CELL_NAMES[c.type]}" causará dano ambiental. Confirma?`))return;
+    const wasForest=c.type==='forest'||c.type==='riparian';
+    c.type='degraded';c.age=0;state.credits+=10;state.turnsNoClear=0;
+    if(wasForest){state.eco=clamp(state.eco-18);state.rep=clamp(state.rep-15);state.carbon=clamp(state.carbon-10);}
+    else{state.eco=clamp(state.eco-6);state.rep=clamp(state.rep-8);}
+    log('🪓 Desmatamento realizado. Ecologia afetada.','bad');
+    recalcMeters();render();return;
+  }
+}
+
+// wire action buttons
+document.querySelectorAll('.action-btn[data-action]').forEach(btn=>{
+  btn.addEventListener('click',()=>doAction(btn.dataset.action,btn.dataset.crop));
+});
+
+// sell all
+document.getElementById('btn-sell-all').addEventListener('click',()=>{
+  let total=0;
+  Object.entries(state.stock).forEach(([crop,qty])=>{
+    if(qty<=0)return;
+    const def=CROP_DEFS[crop];if(!def)return;
+    let price=state.marketPrices[crop]*def.harvestBase*qty*state.marketBonus;
+    if(crop==='organic'&&state.techs.has('organic_cert'))price*=1.6;
+    total+=Math.round(price);
+    state.totalSold+=Math.round(price);
+    state.stock[crop]=0;
+  });
+  if(total===0)return toast('📦 Estoque vazio!');
+  state.credits+=total;state.marketBonus=1;
+  log(`💰 Vendas: +${total}CR`,'good');
+  notify(`💰 Venda realizada! +${total} CR`);
+  render();
+});
+
+// ══════════════════════════════════════════
+//  TECH
+// ══════════════════════════════════════════
+function researchTech(id){
+  const t=TECHS.find(x=>x.id===id);if(!t)return;
+  if(state.researchPts<t.cost)return toast('❌ Pontos de pesquisa insuficientes!');
+  state.researchPts-=t.cost;state.techs.add(id);
+  log(`🔬 Tecnologia desbloqueada: ${t.name}!`,'info');
+  notify(`🔬 ${t.name} pesquisada!`);
+  // unlock biodigester button
+  if(id==='biogas') document.getElementById('btn-biodig').classList.remove('locked');
+  renderTech();renderHUD();
+}
+
+// ══════════════════════════════════════════
+//  RECALC
+// ══════════════════════════════════════════
+function recalcMeters(){
+  const crops=cells.filter(c=>CROPS.includes(c.type)).length;
+  const forests=cells.filter(c=>c.type==='forest').length;
+  const riparians=cells.filter(c=>c.type==='riparian').length;
+  const waters=cells.filter(c=>c.type==='water').length;
+  const solars=cells.filter(c=>c.type==='solar').length;
+  const biodig=cells.filter(c=>c.type==='biodigester').length;
+  const degraded=cells.filter(c=>c.type==='degraded'||c.type==='burned').length;
+  const organic=cells.filter(c=>c.type==='organic').length;
+
+  state.prod=clamp(25+crops*4+(organic*2)+forests*0.5);
+  state.eco=clamp(15+forests*7+riparians*8-crops*1.5-degraded*5+solars*3+waters*2+organic*3);
+  state.carbon=clamp(10+forests*5+riparians*4+solars*8+biodig*6-crops*2-degraded*3);
+  state.rep=clamp(15+forests*3+riparians*4+solars*4-degraded*5+organic*4+
+    (state.eco>60?8:0)+(state.prod>60?5:0)+(state.carbon>70?5:0));
+  // water influenced by reservoirs, riparian
+  const wBonus=waters*3+riparians*2+forests*0.5-crops*0.5;
+  state.water=clamp(state.water+wBonus*0.1);
+}
+
+// ══════════════════════════════════════════
+//  ADVANCE TURN (Season)
+// ══════════════════════════════════════════
+document.getElementById('btn-turn').addEventListener('click',advanceTurn);
+
+function advanceTurn(){
+  if(state.gameOver)return;
+  if(state.turn>=MAX_TURNS){endGame();return;}
+
+  // passive effects per cell
+  cells.forEach((c,i)=>{
+    if(CROPS.includes(c.type)){
+      const def=CROP_DEFS[c.type];
+      c.age=Math.min(c.age+1,def.growTime);
+      // drought degrades
+      if(state.water<20&&!c.irrigated){c.health=Math.max(0,c.health-20);if(c.health===0){c.type='degraded';c.age=0;log('☠️ Lavoura morreu por seca!','bad');return;}}
+      // pest spreading
+      if(c.pest){
+        const pestDmg=state.techs.has('bioControl')?10:20;
+        c.health=Math.max(0,c.health-pestDmg);
+      }
+      // random pest
+      if(!c.pest&&Math.random()<(state.eco<30?0.2:0.08)){
+        c.pest=true;log('🦗 Praga detectada numa lavoura!','bad');
+      }
+      // water consumption
+      const waterUse=state.techs.has('drip')?Math.round(def.water*0.6*0.3):Math.round(def.water*0.3);
+      state.water=clamp(state.water-waterUse);
+      c.irrigated=false;// reset each season
+    }
+    // forest age
+    if(c.type==='forest'||c.type==='riparian') c.age++;
+  });
+
+  // passive income
+  const solars=cells.filter(c=>c.type==='solar').length;
+  const biodig=cells.filter(c=>c.type==='biodigester').length;
+  const solarIncome=solars*(state.techs.has('solar_adv')?10:5);
+  const biogasIncome=biodig*(state.techs.has('biogas')?8:0);
+  const carbonIncome=state.techs.has('carbon_credit')?Math.floor(state.carbon/10)*5:0;
+  const passive=solarIncome+biogasIncome+carbonIncome;
+  if(passive>0){state.credits+=passive;log(`⚡ Renda passiva: +${passive}CR`,'good');}
+
+  // research points from forests/labs
+  const forestCount=cells.filter(c=>c.type==='forest').length;
+  const rp=Math.floor(forestCount/3)+1;
+  state.researchPts+=rp;
+
+  // water cycle
+  const waterCells=cells.filter(c=>c.type==='water').length;
+  const riparianCells=cells.filter(c=>c.type==='riparian').length;
+  const waterGain=(waterCells*3+riparianCells*2)*(state.techs.has('water_harvest')?1.5:1);
+  state.water=clamp(state.water+waterGain-3);
+
+  // season effects
+  const si=state.seasonIdx%4;
+  if(si===2){// autumn — harvest bonus window
+    log('🍂 Outono: boa época para colheita!','info');
+  }
+  if(si===3){// winter — water replenishment, some cold
+    state.water=clamp(state.water+8);
+    log('❄️ Inverno: chuvas reabasteceram reservas.','info');
+  }
+
+  // missions check & reward
+  state.missions.forEach(m=>{
+    if(!m.done&&m.check()){
+      m.done=true;
+      if(m.reward.credits) state.credits+=m.reward.credits;
+      if(m.reward.researchPts) state.researchPts+=m.reward.researchPts;
+      if(m.reward.eco) state.eco=clamp(state.eco+m.reward.eco);
+      if(m.reward.rep) state.rep=clamp(state.rep+m.reward.rep);
+      if(m.reward.water) state.water=clamp(state.water+m.reward.water);
+      log(`🎯 MISSÃO CONCLUÍDA: ${m.title}!`,'info');
+      notify(`🎯 ${m.title} concluída!`);
+    }
+  });
+
+  // no-clear counter
+  state.turnsNoClear++;
+
+  // update market prices
+  updateMarketPrices();
+  recalcMeters();
+
+  // trigger random event
+  const ev=EVENTS[Math.floor(Math.random()*EVENTS.length)];
+  showEventModal(ev);
+
+  state.turn++;state.seasonIdx++;
+  log(`━━ Estação ${SEASON_NAMES[si]} concluída ━━`);
+
+  // fail conditions
+  if(state.prod<=5||state.eco<=5||state.water<=5){endGame();return;}
+  if(state.credits<-50){endGame();return;}
+
+  renderTip();
+  render();
+}
+
+// ══════════════════════════════════════════
+//  EVENT MODAL
+// ══════════════════════════════════════════
+function showEventModal(ev){
+  document.getElementById('event-modal-icon').textContent=ev.icon;
+  document.getElementById('event-modal-title').textContent=ev.title;
+  document.getElementById('event-modal-desc').textContent=ev.desc;
+  const choicesEl=document.getElementById('event-modal-choices');
+  choicesEl.innerHTML='';
+  ev.choices.forEach((ch,idx)=>{
+    const btn=document.createElement('button');
+    btn.className='em-choice';
+    btn.innerHTML=`${ch.text}<span class="em-effect">${ch.desc}</span>`;
+    btn.addEventListener('click',()=>{
+      applyEventEffect(ch.effect);
+      document.getElementById('event-modal').classList.remove('show');
+      render();
+    });
+    choicesEl.appendChild(btn);
+  });
+  document.getElementById('event-modal').classList.add('show');
+}
+
+function applyEventEffect(eff){
+  if(eff.water)   state.water=clamp(state.water+eff.water);
+  if(eff.prod)    state.prod=clamp(state.prod+eff.prod);
+  if(eff.eco)     state.eco=clamp(state.eco+eff.eco);
+  if(eff.rep)     state.rep=clamp(state.rep+eff.rep);
+  if(eff.credits) state.credits+=eff.credits;
+  if(eff.researchPts) state.researchPts+=eff.researchPts;
+  if(eff.marketBonus) state.marketBonus=eff.marketBonus;
+  if(eff.fireRisk){
+    const victims=cells.map((c,i)=>({c,i})).filter(({c})=>CROPS.includes(c.type)||c.type==='forest');
+    if(victims.length&&Math.random()<0.4){
+      const v=victims[Math.floor(Math.random()*victims.length)];
+      v.c.type='burned';v.c.age=0;
+      log('🔥 Incêndio queimou uma área!','bad');
+    }
+  }
+  if(eff.reputationCheck){
+    if(state.rep>=60){state.credits+=30;log('✅ Fiscalização positiva! +30CR','good');}
+    else{state.credits-=40;log('❌ Fiscalização negativa! -40CR','bad');}
+  }
+  recalcMeters();
+}
+
+// ══════════════════════════════════════════
+//  MARKET
+// ══════════════════════════════════════════
+function updateMarketTrend(){
+  Object.keys(CROP_DEFS).forEach(k=>{
+    state.marketTrend[k]=Math.random()>0.5?1:-1;
+  });
+}
+function updateMarketPrices(){
+  updateMarketTrend();
+  Object.keys(CROP_DEFS).forEach(k=>{
+    const change=(Math.random()*0.3-0.1)*state.marketTrend[k];
+    state.marketPrices[k]=Math.max(0.5,Math.min(2.5,state.marketPrices[k]+change));
+  });
+}
+
+// ══════════════════════════════════════════
+//  END GAME
+// ══════════════════════════════════════════
+function endGame(){
+  state.gameOver=true;
+  const avgMeter=(state.prod+state.eco+state.water+state.rep+state.carbon)/5;
+  const missionBonus=state.missions.filter(m=>m.done).length*20;
+  const techBonus=state.techs.size*15;
+  const score=Math.round(avgMeter*2+state.credits*0.5+missionBonus+techBonus);
+
+  let title,desc;
+  if(state.prod<=5)    {title='💀 Falência Rural';  desc='Sua produção colapsou. A fazenda não sobreviveu.';}
+  else if(state.eco<=5){title='🌫️ Colapso Ambiental';desc='O meio ambiente foi destruído irreversivelmente.';}
+  else if(state.water<=5){title='🌵 Desertificação'; desc='A água acabou. O solo virou deserto.';}
+  else if(state.credits<-50){title='💸 Falência Financeira';desc='Você ficou sem recursos para gerir a fazenda.';}
+  else if(score>600)   {title='🌟 Fazenda Modelo!'; desc='Parabéns! Equilíbrio perfeito entre produção e sustentabilidade. Referência nacional!';}
+  else if(score>400)   {title='✅ Boa Gestão!';     desc='Você manteve um bom equilíbrio. Sempre há espaço para melhorar!';}
+  else if(score>200)   {title='⚖️ Regular';         desc='Sobreviveu, mas o equilíbrio foi insuficiente para o ideal.';}
+  else                 {title='⚠️ Gestão Fraca';    desc='A fazenda sobreviveu, mas sem muito cuidado com o futuro.';}
+
+  document.getElementById('modal-title').textContent=title;
+  document.getElementById('modal-desc').textContent=desc;
+  document.getElementById('modal-score').textContent=score+' pts';
+  const ms=document.getElementById('modal-stats');
+  ms.innerHTML=`
+    <div class="modal-stat">🌾 Produção<span class="ms-val">${Math.round(state.prod)}</span></div>
+    <div class="modal-stat">🌿 Ecologia<span class="ms-val">${Math.round(state.eco)}</span></div>
+    <div class="modal-stat">💧 Água<span class="ms-val">${Math.round(state.water)}</span></div>
+    <div class="modal-stat">🏆 Reputação<span class="ms-val">${Math.round(state.rep)}</span></div>
+    <div class="modal-stat">🌍 CO₂<span class="ms-val">${Math.round(state.carbon)}</span></div>
+    <div class="modal-stat">💰 Créditos<span class="ms-val">${state.credits}</span></div>
+    <div class="modal-stat">🔬 Tecnologias<span class="ms-val">${state.techs.size}</span></div>
+    <div class="modal-stat">🎯 Missões<span class="ms-val">${state.missions.filter(m=>m.done).length}/${state.missions.length}</span></div>
+  `;
+  document.getElementById('modal').classList.add('show');
+}
+
+document.getElementById('btn-restart').addEventListener('click',()=>{
+  document.getElementById('modal').classList.remove('show');
+  logEl.innerHTML='';
+  initState();render();
+  log('🌾 Novo jogo iniciado. Boa sorte!','good');
+});
+
+// ══════════════════════════════════════════
+//  TABS
+// ══════════════════════════════════════════
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-'+btn.dataset.tab).classList.add('active');
+  });
+});
+
+// ══════════════════════════════════════════
+//  HELPERS
+// ══════════════════════════════════════════
+function clamp(v){return Math.max(0,Math.min(100,v))}
+
+const toastEl=document.getElementById('toast');
+function toast(msg,dur=2500){
+  toastEl.textContent=msg;toastEl.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t=setTimeout(()=>toastEl.classList.remove('show'),dur);
+}
+
+function log(msg,cls=''){
+  const li=document.createElement('li');li.textContent=msg;
+  if(cls)li.className=cls;logEl.prepend(li);
+  while(logEl.children.length>40)logEl.removeChild(logEl.lastChild);
+}
+
+let notifTimeout=null;
+function notify(msg){
+  const existing=document.querySelector('.notif');if(existing)existing.remove();
+  const div=document.createElement('div');div.className='notif';div.textContent=msg;
+  document.body.appendChild(div);
+  clearTimeout(notifTimeout);
+  notifTimeout=setTimeout(()=>div.remove(),3500);
+}
+
+const TIPS=[
+  '💡 Mata ciliar próxima a lavouras reduz erosão e protege rios.',
+  '💡 Florestas adjacentes aumentam produção via agrofloresta (tech).',
+  '💡 Pesquise Plantio Direto cedo — evita degradação passiva do solo.',
+  '💡 Outono é a estação ideal para colher antes do inverno.',
+  '💡 Reservatórios salvam lavouras na seca. Construa antes do verão.',
+  '💡 Biodigestores transformam resíduos em energia limpa.',
+  '💡 Certificação Orgânica multiplica o preço das lavouras orgânicas.',
+  '💡 CO₂ compensado via floresta pode gerar créditos de carbono.',
+  '💡 Praga não tratada pode destruir toda a lavoura em 2 estações.',
+  '💡 Reputação alta atrai melhores preços no mercado.',
+  '💡 Irrigação por Gotejamento economiza 40% de água por lavoura.',
+];
+let tipIdx=0;
+function renderTip(){
+  document.getElementById('tip-bar').textContent=TIPS[tipIdx%TIPS.length];
+  tipIdx++;
+}
+
+// ══════════════════════════════════════════
+//  START
+// ══════════════════════════════════════════
+initState();render();renderTip();
+log('🌾 Bem-vindo ao AgroBalance 2! Gerencie sua fazenda por 16 estações.','good');
+log('📋 Dica: Vá na aba Missões para ver seus objetivos!','info');
+
+// biodigester locked by default
+document.getElementById('btn-biodig').classList.add('locked');
+</script>
+</body>
+</html>
